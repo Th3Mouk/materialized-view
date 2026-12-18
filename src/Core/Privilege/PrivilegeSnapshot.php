@@ -57,6 +57,7 @@ final readonly class PrivilegeSnapshot
     private static function keyFor(ObjectPrivilege $privilege): string
     {
         return $privilege->grantee
+            ."\0".($privilege->grantsToPublic() ? '1' : '0')
             ."\0".$privilege->privilegeType
             ."\0".($privilege->withGrantOption ? '1' : '0');
     }

@@ -16,6 +16,7 @@ final readonly class ObjectPrivilege
         public string $grantee,
         public string $privilegeType,
         public bool $withGrantOption,
+        private bool $publicGrantee,
     ) {
     }
 
@@ -25,6 +26,13 @@ final readonly class ObjectPrivilege
         bool $withGrantOption = false,
     ): self {
         $normalizedGrantee = trim($grantee);
+
+        return self::create($normalizedGrantee, $privilegeType, $withGrantOption, self::PUBLIC_GRANTEE === strtoupper($normalizedGrantee));
+    }
+
+    private static function create(string $grantee, string $privilegeType, bool $withGrantOption, bool $publicGrantee): self
+    {
+        $normalizedGrantee = $grantee;
 
         if ('' === $normalizedGrantee) {
             throw InvalidObjectPrivilege::blankGrantee();
@@ -44,6 +52,7 @@ final readonly class ObjectPrivilege
             grantee: $normalizedGrantee,
             privilegeType: $normalizedPrivilege,
             withGrantOption: $withGrantOption,
+            publicGrantee: $publicGrantee,
         );
     }
 
@@ -51,23 +60,32 @@ final readonly class ObjectPrivilege
         string $grantee,
         string $privilegeType,
         string $isGrantable,
+        ?bool $publicGrantee = null,
     ): self {
-        return self::granted(
+        $withGrantOption = 'YES' === strtoupper(trim($isGrantable));
+
+        if (null === $publicGrantee) {
+            return self::granted($grantee, $privilegeType, $withGrantOption);
+        }
+
+        return self::create(
             grantee: $grantee,
             privilegeType: $privilegeType,
-            withGrantOption: 'YES' === strtoupper(trim($isGrantable)),
+            withGrantOption: $withGrantOption,
+            publicGrantee: $publicGrantee,
         );
     }
 
     public function grantsToPublic(): bool
     {
-        return self::PUBLIC_GRANTEE === strtoupper($this->grantee);
+        return $this->publicGrantee;
     }
 
     public function equals(self $other): bool
     {
         return $this->grantee === $other->grantee
             && $this->privilegeType === $other->privilegeType
-            && $this->withGrantOption === $other->withGrantOption;
+            && $this->withGrantOption === $other->withGrantOption
+            && $this->publicGrantee === $other->publicGrantee;
     }
 }

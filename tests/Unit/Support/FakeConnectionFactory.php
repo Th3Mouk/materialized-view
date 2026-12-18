@@ -191,7 +191,7 @@ final readonly class FakeConnectionFactory
 
     private static function isGrantsQuery(string $sql): bool
     {
-        return str_contains($sql, 'information_schema.role_table_grants');
+        return str_contains($sql, 'aclexplode(c.relacl)');
     }
 
     /**

@@ -30,21 +30,27 @@ final class PrivilegeSnapshotterTest extends TestCase
                 return [
                     ['grantee' => 'reporting_ro', 'privilege_type' => 'SELECT', 'is_grantable' => 'NO'],
                     ['grantee' => 'bi_admin', 'privilege_type' => 'SELECT', 'is_grantable' => 'YES'],
+                    ['grantee' => 'PUBLIC', 'privilege_type' => 'SELECT', 'is_grantable' => 'NO', 'is_public' => 'YES'],
+                    ['grantee' => 'PUBLIC', 'privilege_type' => 'SELECT', 'is_grantable' => 'NO', 'is_public' => 'NO'],
+                    ['grantee' => ' quoted role ', 'privilege_type' => 'SELECT', 'is_grantable' => 'YES', 'is_public' => 'NO'],
                 ];
             });
 
         $snapshot = new PrivilegeSnapshotter($connection)->capture($view);
 
         self::assertIsString($capturedQuery);
-        self::assertStringContainsString('information_schema.role_table_grants', $capturedQuery);
+        self::assertStringContainsString('aclexplode(c.relacl)', $capturedQuery);
         self::assertSame(['schema' => 'analytics', 'name' => 'sales_by_category'], $capturedParams);
 
         self::assertSame($view, $snapshot->view);
-        self::assertSame(2, $snapshot->count());
+        self::assertSame(5, $snapshot->count());
 
         $expected = [
             ObjectPrivilege::granted('reporting_ro', 'SELECT'),
             ObjectPrivilege::granted('bi_admin', 'SELECT', withGrantOption: true),
+            ObjectPrivilege::fromCatalogRow('PUBLIC', 'SELECT', 'NO', true),
+            ObjectPrivilege::fromCatalogRow('PUBLIC', 'SELECT', 'NO', false),
+            ObjectPrivilege::fromCatalogRow(' quoted role ', 'SELECT', 'YES', false),
         ];
 
         foreach ($expected as $index => $privilege) {
