@@ -137,4 +137,25 @@ final class GrantStatementGeneratorTest extends TestCase
             $this->generator->forSnapshot($snapshot),
         );
     }
+
+    public function testDistinguishesThePublicPseudoRoleFromARealRoleNamedPublic(): void
+    {
+        $snapshot = PrivilegeSnapshot::forView(
+            MaterializedViewName::create('public', 'sales_by_category'),
+            [
+                ObjectPrivilege::fromCatalogRow('PUBLIC', 'SELECT', 'NO', true),
+                ObjectPrivilege::fromCatalogRow('PUBLIC', 'SELECT', 'NO', false),
+                ObjectPrivilege::fromCatalogRow('Public', 'SELECT', 'YES', false),
+                ObjectPrivilege::fromCatalogRow(' "Public" ', 'SELECT', 'YES', false),
+            ],
+        );
+
+        self::assertSame(4, $snapshot->count());
+        self::assertSame([
+            'GRANT SELECT ON TABLE "public"."sales_by_category" TO " ""Public"" " WITH GRANT OPTION',
+            'GRANT SELECT ON TABLE "public"."sales_by_category" TO PUBLIC',
+            'GRANT SELECT ON TABLE "public"."sales_by_category" TO "PUBLIC"',
+            'GRANT SELECT ON TABLE "public"."sales_by_category" TO "Public" WITH GRANT OPTION',
+        ], $this->generator->forSnapshot($snapshot));
+    }
 }

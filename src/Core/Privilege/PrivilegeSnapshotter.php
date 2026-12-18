@@ -12,10 +12,16 @@ use Th3Mouk\MaterializedView\Core\Definition\MaterializedViewName;
 final readonly class PrivilegeSnapshotter
 {
     private const string GRANTS_QUERY = <<<'SQL'
-        SELECT grantee, privilege_type, is_grantable
-        FROM information_schema.role_table_grants
-        WHERE table_schema = :schema
-          AND table_name = :name
+        SELECT CASE WHEN acl.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(acl.grantee) END AS grantee,
+               acl.privilege_type,
+               CASE WHEN acl.is_grantable THEN 'YES' ELSE 'NO' END AS is_grantable,
+               CASE WHEN acl.grantee = 0 THEN 'YES' ELSE 'NO' END AS is_public
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        CROSS JOIN LATERAL aclexplode(c.relacl) AS acl
+        WHERE n.nspname = :schema
+          AND c.relname = :name
+          AND c.relkind = 'm'
         SQL;
 
     private LoggerInterface $logger;
@@ -44,6 +50,7 @@ final readonly class PrivilegeSnapshotter
                 grantee: (string) $row['grantee'],
                 privilegeType: (string) $row['privilege_type'],
                 isGrantable: (string) $row['is_grantable'],
+                publicGrantee: isset($row['is_public']) ? 'YES' === $row['is_public'] : null,
             );
         }
 

@@ -39,9 +39,9 @@ final readonly class GrantStatementGenerator
         $groups = [];
 
         foreach ($privileges as $privilege) {
-            $key = $privilege->grantee."\0".($privilege->withGrantOption ? '1' : '0');
+            $key = $privilege->grantee."\0".($privilege->withGrantOption ? '1' : '0')."\0".($privilege->grantsToPublic() ? '1' : '0');
 
-            $group = $groups[$key] ?? GrantStatementGroup::forGrantee($privilege->grantee, $privilege->withGrantOption);
+            $group = $groups[$key] ?? GrantStatementGroup::forGrantee($privilege->grantee, $privilege->withGrantOption, $privilege->grantsToPublic());
             $groups[$key] = $group->withPrivilegeType($privilege->privilegeType);
         }
 
@@ -61,7 +61,7 @@ final readonly class GrantStatementGenerator
             'GRANT %s ON TABLE %s TO %s',
             implode(', ', $group->sortedPrivilegeTypes()),
             $qualifiedView,
-            $this->renderGrantee($group->grantee),
+            $this->renderGrantee($group->grantee, $group->publicGrantee),
         );
 
         if ($group->withGrantOption) {
@@ -71,9 +71,9 @@ final readonly class GrantStatementGenerator
         return $statement;
     }
 
-    private function renderGrantee(string $grantee): string
+    private function renderGrantee(string $grantee, bool $publicGrantee): string
     {
-        if (ObjectPrivilege::PUBLIC_GRANTEE === strtoupper($grantee)) {
+        if ($publicGrantee) {
             return ObjectPrivilege::PUBLIC_GRANTEE;
         }
 
